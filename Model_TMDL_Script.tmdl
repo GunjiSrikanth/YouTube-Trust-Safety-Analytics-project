@@ -1,0 +1,176 @@
+createOrReplace
+
+	table trust_safety_fact
+
+		measure 'Total Reports' =
+				DISTINCTCOUNT(trust_safety_fact[report_id])
+
+		measure 'Actions Taken' =
+				CALCULATE([Total Reports], trust_safety_fact[review_outcome] = "Action taken")
+
+		measure 'Action Rate' =
+				DIVIDE([Actions Taken], [Total Reports], 0)
+
+		measure 'Escalated Cases' =
+				CALCULATE([Total Reports], trust_safety_fact[review_outcome] = "Escalated")
+
+		measure 'Appeal Overturned' =
+				CALCULATE([Total Reports], trust_safety_fact[appeal_outcome] = "Appeal overturned")
+
+		measure 'Appeal Overturn Rate' =
+				DIVIDE([Appeal Overturned], [Actions Taken], 0)
+
+		measure 'Average Review Confidence' =
+				AVERAGE(trust_safety_fact[review_confidence])
+
+		measure 'Average Review Time (Hours)' =
+				AVERAGE(trust_safety_fact[review_time_hours])
+
+		measure 'Unique Reported Accounts' =
+				DISTINCTCOUNT(trust_safety_fact[creator_account_id])
+
+		measure 'Reports Last 30D' =
+				CALCULATE([Total Reports], DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -30, DAY))
+
+		measure 'Reports Prior 30D' =
+				CALCULATE([Total Reports], DATEADD(DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -30, DAY), -30, DAY))
+
+		measure 'Reports 30D Change %' =
+				DIVIDE([Reports Last 30D] - [Reports Prior 30D], [Reports Prior 30D])
+
+		measure 'Daily Reports 7D Avg' =
+				AVERAGEX(DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -7, DAY), [Total Reports])
+
+		measure 'Is Volume Anomaly' =
+				VAR d = ADDCOLUMNS(VALUES(Calendar[Date]), "n", [Total Reports]) VAR mu = AVERAGEX(ALL(Calendar[Date]), [Total Reports]) VAR sd = STDEVX.P(ALL(Calendar[Date]), [Total Reports]) RETURN IF([Total Reports] > mu + 2*sd, 1, 0)
+
+		measure 'Triage Priority Score' =
+				MIN([Total Reports],20)*0.03 + AVERAGE(trust_safety_fact[automated_signal_score])*0.4 + MIN(MAX(trust_safety_fact[prior_enforcement_actions]),5)*0.04 + MAX(trust_safety_fact[synthetic_risk_score])*0.25
+
+		column report_id
+			dataType: string
+			sourceColumn: report_id
+			summarizeBy: none
+
+		column content_id
+			dataType: string
+			sourceColumn: content_id
+			summarizeBy: none
+
+		column reporter_id
+			dataType: string
+			sourceColumn: reporter_id
+			summarizeBy: none
+
+		column report_reason
+			dataType: string
+			sourceColumn: report_reason
+			summarizeBy: none
+
+		column report_channel
+			dataType: string
+			sourceColumn: report_channel
+			summarizeBy: none
+
+		column creator_account_id
+			dataType: string
+			sourceColumn: creator_account_id
+			summarizeBy: none
+
+		column content_category
+			dataType: string
+			sourceColumn: content_category
+			summarizeBy: none
+
+		column views_band
+			dataType: string
+			sourceColumn: views_band
+			summarizeBy: none
+
+		column review_id
+			dataType: string
+			sourceColumn: review_id
+			summarizeBy: none
+
+		column review_method
+			dataType: string
+			sourceColumn: review_method
+			summarizeBy: none
+
+		column review_outcome
+			dataType: string
+			sourceColumn: review_outcome
+			summarizeBy: none
+
+		column appeal_outcome
+			dataType: string
+			sourceColumn: appeal_outcome
+			summarizeBy: none
+
+		column content_language
+			dataType: string
+			sourceColumn: content_language
+			summarizeBy: none
+
+		column report_date
+			dataType: dateTime
+			sourceColumn: report_date
+			summarizeBy: none
+
+		column automated_signal_score
+			dataType: double
+			sourceColumn: automated_signal_score
+			summarizeBy: none
+
+		column review_confidence
+			dataType: double
+			sourceColumn: review_confidence
+			summarizeBy: none
+
+		column synthetic_risk_score
+			dataType: double
+			sourceColumn: synthetic_risk_score
+			summarizeBy: none
+
+		column upload_age_days
+			dataType: int64
+			sourceColumn: upload_age_days
+			summarizeBy: none
+
+		column review_time_hours
+			dataType: int64
+			sourceColumn: review_time_hours
+			summarizeBy: none
+
+		column account_age_days
+			dataType: int64
+			sourceColumn: account_age_days
+			summarizeBy: none
+
+		column prior_enforcement_actions
+			dataType: int64
+			sourceColumn: prior_enforcement_actions
+			summarizeBy: none
+
+		column prior_report_count
+			dataType: int64
+			sourceColumn: prior_report_count
+			summarizeBy: none
+
+		partition trust_safety_fact = m
+			mode: import
+			source =
+				let
+				  Source = Csv.Document(File.Contents("C:\Path\To\trust_safety_fact.csv"),[Delimiter=",",Encoding=65001]),
+				  H = Table.PromoteHeaders(Source),
+				  T = Table.TransformColumnTypes(H,{{"report_date",type date},{"automated_signal_score",type number},{"review_confidence",type number},{"synthetic_risk_score",type number},{"upload_age_days",Int64.Type},{"review_time_hours",Int64.Type},{"account_age_days",Int64.Type},{"prior_enforcement_actions",Int64.Type},{"prior_report_count",Int64.Type}})
+				in
+				  T
+
+	table Calendar
+		partition Calendar = calculated
+			source = CALENDAR(MIN(trust_safety_fact[report_date]), MAX(trust_safety_fact[report_date]))
+
+	relationship calendar_to_fact
+		fromColumn: trust_safety_fact.report_date
+		toColumn: Calendar.Date

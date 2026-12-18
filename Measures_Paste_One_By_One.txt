@@ -1,0 +1,40 @@
+POWER BI MANUAL SETUP (no script needed)
+1. Home > Get data > Text/CSV > trust_safety_fact.csv > Load.
+2. Modeling > New table, paste the line in CALENDAR below, press Enter.
+3. Model view: drag Calendar[Date] onto trust_safety_fact[report_date].
+4. Home > New measure: paste ONE block at a time, press Enter. Blocks are separated by blank lines.
+
+=== CALENDAR (New table) ===
+Calendar = CALENDAR(MIN(trust_safety_fact[report_date]), MAX(trust_safety_fact[report_date]))
+
+=== MEASURES (New measure, one at a time) ===
+
+Total Reports = DISTINCTCOUNT(trust_safety_fact[report_id])
+
+Actions Taken = CALCULATE([Total Reports], trust_safety_fact[review_outcome] = "Action taken")
+
+Action Rate = DIVIDE([Actions Taken], [Total Reports], 0)
+
+Escalated Cases = CALCULATE([Total Reports], trust_safety_fact[review_outcome] = "Escalated")
+
+Appeal Overturned = CALCULATE([Total Reports], trust_safety_fact[appeal_outcome] = "Appeal overturned")
+
+Appeal Overturn Rate = DIVIDE([Appeal Overturned], [Actions Taken], 0)
+
+Average Review Confidence = AVERAGE(trust_safety_fact[review_confidence])
+
+Average Review Time (Hours) = AVERAGE(trust_safety_fact[review_time_hours])
+
+Unique Reported Accounts = DISTINCTCOUNT(trust_safety_fact[creator_account_id])
+
+Reports Last 30D = CALCULATE([Total Reports], DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -30, DAY))
+
+Reports Prior 30D = CALCULATE([Total Reports], DATEADD(DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -30, DAY), -30, DAY))
+
+Reports 30D Change % = DIVIDE([Reports Last 30D] - [Reports Prior 30D], [Reports Prior 30D])
+
+Daily Reports 7D Avg = AVERAGEX(DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -7, DAY), [Total Reports])
+
+Is Volume Anomaly = VAR mu = AVERAGEX(ALL(Calendar[Date]), [Total Reports]) VAR sd = STDEVX.P(ALL(Calendar[Date]), [Total Reports]) RETURN IF([Total Reports] > mu + 2*sd, 1, 0)
+
+Triage Priority Score = MIN([Total Reports],20)*0.03 + AVERAGE(trust_safety_fact[automated_signal_score])*0.4 + MIN(MAX(trust_safety_fact[prior_enforcement_actions]),5)*0.04 + MAX(trust_safety_fact[synthetic_risk_score])*0.25

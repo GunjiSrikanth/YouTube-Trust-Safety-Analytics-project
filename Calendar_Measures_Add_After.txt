@@ -1,0 +1,12 @@
+Add these AFTER the Calendar table exists and is related to report_date.
+(Home > New measure, one at a time.)
+
+Reports Last 30D = CALCULATE([Total Reports], DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -30, DAY))
+
+Reports Prior 30D = CALCULATE([Total Reports], DATEADD(DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -30, DAY), -30, DAY))
+
+Reports 30D Change % = DIVIDE([Reports Last 30D] - [Reports Prior 30D], [Reports Prior 30D])
+
+Daily Reports 7D Avg = AVERAGEX(DATESINPERIOD(Calendar[Date], MAX(Calendar[Date]), -7, DAY), [Total Reports])
+
+Is Volume Anomaly = VAR mu = AVERAGEX(ALL(Calendar[Date]), [Total Reports]) VAR sd = STDEVX.P(ALL(Calendar[Date]), [Total Reports]) RETURN IF([Total Reports] > mu + 2*sd, 1, 0)

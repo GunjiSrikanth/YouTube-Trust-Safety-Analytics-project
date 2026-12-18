@@ -1,0 +1,51 @@
+-- Power BI DAX measures (table name: trust_safety_fact)
+Total Reports = DISTINCTCOUNT(trust_safety_fact[report_id])
+
+Actions Taken =
+CALCULATE([Total Reports], trust_safety_fact[review_outcome] = "Action taken")
+
+Action Rate =
+DIVIDE([Actions Taken], [Total Reports], 0)
+
+Escalated Cases =
+CALCULATE([Total Reports], trust_safety_fact[review_outcome] = "Escalated")
+
+Appeal Overturned =
+CALCULATE([Total Reports], trust_safety_fact[appeal_outcome] = "Appeal overturned")
+
+Appeal Overturn Rate =
+DIVIDE(
+    [Appeal Overturned],
+    CALCULATE([Actions Taken]),
+    0
+)
+
+Average Review Confidence =
+AVERAGE(trust_safety_fact[review_confidence])
+
+Average Review Time (Hours) =
+AVERAGE(trust_safety_fact[review_time_hours])
+
+Repeat-Report Content =
+CALCULATE(
+    DISTINCTCOUNT(trust_safety_fact[content_id]),
+    FILTER(
+        VALUES(trust_safety_fact[content_id]),
+        CALCULATE(DISTINCTCOUNT(trust_safety_fact[report_id])) >= 5
+    )
+)
+
+Unique Reported Accounts =
+DISTINCTCOUNT(trust_safety_fact[creator_account_id])
+
+-- Added for the dashboard
+Daily Reports 7D Avg =
+AVERAGEX(
+    DATESINPERIOD('trust_safety_fact'[report_date], MAX('trust_safety_fact'[report_date]), -7, DAY),
+    CALCULATE([Total Reports])
+)
+
+Content Signal Band =
+-- Calculated column: use for the signal score histogram
+-- trust_safety_fact[Signal Band] = FORMAT(ROUNDDOWN(trust_safety_fact[automated_signal_score]*10,0)/10,"0.0")
+BLANK()
